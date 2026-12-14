@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { topics } from "./data/topics.js";
+import { mainConcepts } from "./data/mainConcepts.js";
 
 function parseRoute() {
   let hash;
@@ -9,13 +10,18 @@ function parseRoute() {
     return { type: "home" };
   }
 
-  if (hash === "fundamentals" || hash === "interview-questions") {
+  if (hash === "fundamentals" || hash === "interview-questions" || hash === "main-concepts") {
     return { type: hash };
   }
 
   const match = hash.match(/^(f|q)-([a-z0-9-]+)$/);
   if (match && topics.some((topic) => topic.id === match[2])) {
     return { type: match[1] === "f" ? "fundamental" : "questions", id: match[2] };
+  }
+
+  const mainMatch = hash.match(/^m-([a-z0-9-]+)$/);
+  if (mainMatch && mainConcepts.some((topic) => topic.id === mainMatch[1])) {
+    return { type: "main-concept", id: mainMatch[1] };
   }
 
   return { type: "home" };
@@ -30,7 +36,11 @@ function InlineText({ children }) {
 }
 
 function Sidebar({ activeKey, onNavigate, onClose }) {
-  const [expanded, setExpanded] = useState({ fundamental: false, questions: false });
+  const [expanded, setExpanded] = useState({
+    fundamental: false,
+    questions: false,
+    "main-concepts": false,
+  });
   const groups = [
     { kind: "fundamental", label: "Fundamentals", prefix: "f", overview: "fundamentals" },
     {
@@ -38,6 +48,12 @@ function Sidebar({ activeKey, onNavigate, onClose }) {
       label: "Interview Questions",
       prefix: "q",
       overview: "interview-questions",
+    },
+    {
+      kind: "main-concepts",
+      label: "Main Concepts",
+      prefix: "m",
+      overview: "main-concepts",
     },
   ];
 
@@ -101,10 +117,14 @@ function Sidebar({ activeKey, onNavigate, onClose }) {
                   aria-current={activeKey === group.overview ? "page" : undefined}
                   onClick={onNavigate}
                 >
-                  {group.kind === "questions" ? "Interview Questions" : "Overview"}
+                  {group.kind === "questions"
+                    ? "Interview Questions"
+                    : group.kind === "main-concepts"
+                      ? "Main Concepts"
+                      : "Overview"}
                 </a>
               </li>
-              {topics.map((topic) => (
+              {(group.kind === "main-concepts" ? mainConcepts : topics).map((topic) => (
                 <li key={topic.id}>
                   <a
                     href={`#${group.prefix}-${topic.id}`}
@@ -267,6 +287,58 @@ function CategoryPage({ kind }) {
   );
 }
 
+function MainConceptsPage() {
+  return (
+    <>
+      <p className="crumb">main-concepts</p>
+      <h1>Main Concepts</h1>
+      <p className="lead">
+        155 interview questions across 14 core React topics, written in easy,
+        interview-ready English.
+      </p>
+      <h2 className="sub">{mainConcepts.length} topics</h2>
+      <ul className="tgrid">
+        {mainConcepts.map((topic) => (
+          <li key={topic.id}>
+            <a href={`#m-${topic.id}`}>
+              {topic.title}
+              <small>{topic.qs.length} questions</small>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function MainConceptPage({ topic }) {
+  return (
+    <>
+      <p className="crumb">
+        <a href="#main-concepts">main-concepts</a> / {topic.id}
+      </p>
+      <h1>{topic.title}</h1>
+      <p className="lead">
+        {topic.qs.length} questions you may be asked. Tap a question to see the
+        answer.
+      </p>
+      <h2 className="sub">Questions</h2>
+      {topic.qs.map(([question, answer], questionIndex) => (
+        <details className="qa" key={question} open={questionIndex === 0}>
+          <summary>
+            <InlineText>{question}</InlineText>
+          </summary>
+          <div className="ans">
+            <p>
+              <InlineText>{answer}</InlineText>
+            </p>
+          </div>
+        </details>
+      ))}
+    </>
+  );
+}
+
 function FundamentalPage({ topic, index }) {
   return (
     <>
@@ -334,6 +406,11 @@ function QuestionsPage({ topic, index }) {
 function Page({ route }) {
   if (route.type === "fundamentals") return <CategoryPage kind="fundamental" />;
   if (route.type === "interview-questions") return <CategoryPage kind="questions" />;
+  if (route.type === "main-concepts") return <MainConceptsPage />;
+  if (route.type === "main-concept") {
+    const topic = mainConcepts.find((item) => item.id === route.id);
+    return topic ? <MainConceptPage topic={topic} /> : <HomePage />;
+  }
   if (route.type === "fundamental" || route.type === "questions") {
     const index = topics.findIndex((topic) => topic.id === route.id);
     const topic = topics[index];
@@ -348,7 +425,8 @@ function Page({ route }) {
 
 function searchTopics(query) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const entries = topics.flatMap((topic) => [
+  const entries = [
+    ...topics.flatMap((topic) => [
     {
       href: `f-${topic.id}`,
       title: topic.title,
@@ -363,7 +441,15 @@ function searchTopics(query) {
       haystack: `${topic.title} ${topic.qs.flat().join(" ")}`.toLowerCase(),
       snippet: topic.qs[0][0].replace(/~/g, ""),
     },
-  ]);
+    ]),
+    ...mainConcepts.map((topic) => ({
+      href: `m-${topic.id}`,
+      title: topic.title,
+      tag: "Main Concepts",
+      haystack: `${topic.title} ${topic.qs.flat().join(" ")}`.toLowerCase(),
+      snippet: topic.qs[0][0].replace(/~/g, ""),
+    })),
+  ];
 
   return entries
     .map((entry) => {
@@ -480,7 +566,9 @@ export default function App() {
       ? `f-${route.id}`
       : route.type === "questions"
         ? `q-${route.id}`
-        : route.type;
+        : route.type === "main-concept"
+          ? `m-${route.id}`
+          : route.type;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
