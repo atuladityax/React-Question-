@@ -326,7 +326,9 @@ function MainConceptPage({ topic }) {
       {topic.qs.map(([question, answer], questionIndex) => (
         <details className="qa" key={question} open={questionIndex === 0}>
           <summary>
-            <InlineText>{question}</InlineText>
+            <span className="qa-question">
+              <InlineText>{question}</InlineText>
+            </span>
           </summary>
           <div className="ans">
             <p>
@@ -386,7 +388,9 @@ function QuestionsPage({ topic, index }) {
       {topic.qs.map(([question, answer], questionIndex) => (
         <details className="qa" key={question} open={questionIndex === 0}>
           <summary>
-            <InlineText>{question}</InlineText>
+            <span className="qa-question">
+              <InlineText>{question}</InlineText>
+            </span>
           </summary>
           <div className="ans">
             <p>
